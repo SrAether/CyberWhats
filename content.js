@@ -282,6 +282,9 @@
 
     // 5. FORZAR transparencia del sidebar parent (contra clases utilitarias)
     forceSidebarTransparency();
+
+    // 6. Re-inyectar Matrix rain si WhatsApp reconstruyó el panel de chat
+    injectMatrixRain();
   }
 
   /* ══════════════════════════════════════════
@@ -485,6 +488,120 @@
   }
 
   /* ══════════════════════════════════════════
+     MATRIX RAIN — Efecto cmatrix en fondo del chat
+     ══════════════════════════════════════════
+     ESTRATEGIA: Canvas inyectado DENTRO de #main
+     con appendChild (al final) y z-index: -1.
+     
+     #main tiene background-color inline de WhatsApp.
+     CSS establece z-index:0 en #main (stacking context).
+     Resultado: canvas queda ENTRE el background
+     y los hijos (header, mensajes, footer).
+     
+     ⚠️ appendChild al FINAL — no insertBefore
+     que rompe el flex layout.
+     ══════════════════════════════════════════ */
+  function injectMatrixRain() {
+    // Evitar duplicados
+    if (document.getElementById('cyberwhats-matrix-canvas')) return;
+
+    var mainEl = document.getElementById('main');
+    if (!mainEl) return;
+
+    // Crear canvas con z-index: -1 (detrás de header/mensajes/footer)
+    var canvas = document.createElement('canvas');
+    canvas.id = 'cyberwhats-matrix-canvas';
+    canvas.style.cssText = [
+      'position: absolute',
+      'top: 0',
+      'left: 0',
+      'width: 100%',
+      'height: 100%',
+      'z-index: -1',
+      'pointer-events: none',
+      'opacity: 0.5'
+    ].join(' !important;') + ' !important';
+
+    // appendChild al FINAL (no insertBefore que rompe flex)
+    mainEl.appendChild(canvas);
+
+    // Configurar canvas de dibujo
+    var ctx = canvas.getContext('2d');
+    var fontSize = 14;
+    var columns = 0;
+    var drops = [];
+
+    var chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789$#@&!<>{}[]|/\\+=~^';
+
+    function resizeCanvas() {
+      canvas.width = mainEl.offsetWidth || mainEl.clientWidth || 800;
+      canvas.height = mainEl.offsetHeight || mainEl.clientHeight || 600;
+      columns = Math.floor(canvas.width / fontSize);
+      var newDrops = [];
+      for (var i = 0; i < columns; i++) {
+        newDrops[i] = drops[i] || Math.random() * -100;
+      }
+      drops = newDrops;
+    }
+
+    resizeCanvas();
+
+    function draw() {
+      if (!document.getElementById('cyberwhats-matrix-canvas')) {
+        clearInterval(matrixInterval);
+        return;
+      }
+
+      // Fondo semi-transparente para efecto trail
+      ctx.fillStyle = 'rgba(11, 14, 17, 0.15)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (var i = 0; i < drops.length; i++) {
+        var char = chars[Math.floor(Math.random() * chars.length)];
+        var x = i * fontSize;
+        var y = drops[i] * fontSize;
+
+        if (Math.random() > 0.95) {
+          ctx.fillStyle = '#00f0ff';
+          ctx.shadowColor = '#00f0ff';
+          ctx.shadowBlur = 8;
+        } else if (Math.random() > 0.9) {
+          ctx.fillStyle = '#50ff50';
+          ctx.shadowColor = '#50ff50';
+          ctx.shadowBlur = 4;
+        } else {
+          ctx.fillStyle = '#00cc00';
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+        }
+
+        ctx.font = fontSize + 'px monospace';
+        ctx.fillText(char, x, y);
+        ctx.shadowBlur = 0;
+
+        if (y > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i]++;
+      }
+    }
+
+    // Animación a ~18 FPS
+    var matrixInterval = setInterval(draw, 55);
+
+    // Redimensionar si cambia la ventana
+    window.addEventListener('resize', function () { resizeCanvas(); });
+
+    // Observer para redimensionar si #main cambia
+    if (typeof ResizeObserver !== 'undefined') {
+      var ro = new ResizeObserver(function () { resizeCanvas(); });
+      ro.observe(mainEl);
+    }
+
+    console.log('⚡ CyberWhats: Matrix rain activado (z-index:-1 dentro de #main) ⚡');
+  }
+
+  /* ══════════════════════════════════════════
      INICIALIZACIÓN PRINCIPAL
      ══════════════════════════════════════════
      ORDEN DE OPERACIONES (importante):
@@ -494,6 +611,7 @@
      4. Activar MutationObservers
      5. Inicializar sidebar toggle
      6. Activar chequeo periódico
+     7. Inyectar Matrix rain en fondo del chat
      ══════════════════════════════════════════ */
   function init() {
     applyThemeVariables();
@@ -502,8 +620,9 @@
     watchAndReapply();
     initSidebar();
     startPeriodicCheck();
+    injectMatrixRain();
     console.log(
-      '%c⚡ CyberWhats v7 (Robustified) ⚡',
+      '%c⚡ CyberWhats v8 (Matrix Edition) ⚡',
       'color:#00f0ff; background:#0b0e11; padding:6px 12px; font-weight:bold; border:1px solid #00f0ff; border-radius:4px;'
     );
   }

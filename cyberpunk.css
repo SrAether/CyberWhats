@@ -81,9 +81,17 @@ div.cyber-sidebar-parent._as6h,
   background-color: rgba(16, 16, 24, 0.95) !important;
 }
 
+/* ── Chat panel: fondo para Matrix rain ──
+   z-index: 0 crea un stacking context en #main.
+   Esto permite que el canvas (z-index: -1) quede
+   ENTRE el background-color y los hijos (header,
+   mensajes, footer). */
+#main,
+div[role="main"],
 div[data-testid="conversation-panel-body"] {
   background-image: none !important;
-  background-color: transparent !important;
+  position: relative;
+  z-index: 0;
 }
 
 /* ── Grid Background Pattern ── */
@@ -231,4 +239,119 @@ div[role="textbox"]:focus, input:focus {
 [role="menuitem"]:hover {
   background-color: #1a1a2e !important;
   color: #00f0ff !important;
+}
+
+/* ══════════════════════════════════════════
+   CYBERPUNK ICON STYLES
+   ══════════════════════════════════════════
+   WhatsApp usa <path fill="currentColor"> dentro
+   de los SVGs. Por eso hay que cambiar TANTO:
+   1) color en el contenedor padre (hereda a currentColor)
+   2) fill directamente en path/circle
+   ══════════════════════════════════════════ */
+
+/* ── BASE: Todos los contenedores de iconos → Cyan ── */
+[data-icon] {
+  color: #00f0ff !important;
+}
+
+[data-icon] svg path,
+[data-icon] svg circle,
+[data-icon] svg {
+  fill: #00f0ff !important;
+  filter: drop-shadow(0 0 3px rgba(0, 240, 255, 0.4));
+  transition: fill 0.25s ease, filter 0.25s ease, color 0.25s ease;
+}
+
+/* ── Hover: Brillo intensificado ── */
+[data-icon]:hover {
+  color: #4df8ff !important;
+}
+[data-icon]:hover svg path,
+[data-icon]:hover svg circle {
+  fill: #4df8ff !important;
+  filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.8));
+}
+
+/* ── Header icons (New chat, Community, Menu) ── */
+header [data-icon] {
+  color: #00f0ff !important;
+}
+header [data-icon]:hover {
+  color: #ffffff !important;
+}
+header [data-icon]:hover svg path {
+  fill: #ffffff !important;
+  filter: drop-shadow(0 0 10px rgba(0, 240, 255, 1));
+}
+
+/* ── Enviar mensaje → Magenta ── */
+[data-icon="send"] {
+  color: #ff00a0 !important;
+}
+[data-icon="send"] svg path {
+  fill: #ff00a0 !important;
+  filter: drop-shadow(0 0 6px rgba(255, 0, 160, 0.6));
+}
+[data-icon="send"]:hover svg path {
+  fill: #ff33b8 !important;
+  filter: drop-shadow(0 0 12px rgba(255, 0, 160, 0.9));
+}
+
+/* ── Emoji/Sticker → Dorado ── */
+[data-icon="smiley"],
+[data-icon="sticker"] {
+  color: #f0c000 !important;
+}
+[data-icon="smiley"] svg path,
+[data-icon="sticker"] svg path {
+  fill: #f0c000 !important;
+  filter: drop-shadow(0 0 3px rgba(240, 192, 0, 0.3));
+}
+[data-icon="smiley"]:hover svg path {
+  fill: #ffd700 !important;
+  filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.6));
+}
+
+/* ── Checkmarks → Cyan tenue ── */
+[data-icon="msg-dblcheck"] svg path,
+[data-icon="msg-check"] svg path {
+  fill: #00f0ff !important;
+  filter: drop-shadow(0 0 2px rgba(0, 240, 255, 0.3));
+}
+
+/* ── Lock → Verde neón ── */
+[data-icon="lock-small"] svg path {
+  fill: #39ff14 !important;
+  filter: drop-shadow(0 0 3px rgba(57, 255, 20, 0.4));
+}
+
+/* ── Búsqueda → Cyan medio ── */
+[data-icon="search"] svg path,
+[data-icon="x-search"] svg path,
+[data-icon="back"] svg path {
+  fill: #00c8d7 !important;
+  filter: drop-shadow(0 0 4px rgba(0, 200, 215, 0.4));
+}
+
+/* ── Clip/Adjuntar ── */
+[data-icon="clip"] svg path,
+[data-icon="attach-menu-plus"] svg path,
+[data-icon="plus"] svg path {
+  fill: #00f0ff !important;
+  filter: drop-shadow(0 0 4px rgba(0, 240, 255, 0.5));
+}
+
+/* ── Iconos sidebar inferior → Púrpura/Magenta ── */
+[data-icon="status-v3-outline"] svg path,
+[data-icon="channel-outline"] svg path,
+[data-icon="newsletter-outline"] svg path {
+  fill: #b060d0 !important;
+  filter: drop-shadow(0 0 3px rgba(176, 96, 208, 0.3));
+}
+[data-icon="status-v3-outline"]:hover svg path,
+[data-icon="channel-outline"]:hover svg path,
+[data-icon="newsletter-outline"]:hover svg path {
+  fill: #ff00a0 !important;
+  filter: drop-shadow(0 0 8px rgba(255, 0, 160, 0.6));
 }
