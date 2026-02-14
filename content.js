@@ -1,7 +1,8 @@
 /*
- * ╔══════════════════════════════════════════════════╗
- * ║  CyberWhats — Content Script v7 (Robustified)   ║
- * ╚══════════════════════════════════════════════════╝
+ * ╔════════════════════════════════════════════════════════════════════╗
+ * ║  CyberWhats — Content Script v8 (Matrix Edition)                     ║
+ * ║  Author: Aether - https://github.com/SrAether/                       ║
+ * ╚════════════════════════════════════════════════════════════════════╝
  *
  * NOTAS DE ARQUITECTURA:
  * ─────────────────────
@@ -623,104 +624,212 @@
      ⚠️ appendChild al FINAL — no insertBefore
      que rompe el flex layout.
      ══════════════════════════════════════════ */
-  function injectMatrixRain() {
-    // Evitar duplicados
-    if (document.getElementById('cyberwhats-matrix-canvas')) return;
+    // Función para iniciar o reiniciar el efecto
+    var isMatrixInjected = false;
+    function injectMatrixRain() {
+      if (isMatrixInjected) return;
+      isMatrixInjected = true;
+      
+    // Configuración por defecto
+    var config = {
+      density: 400,
+      speed: 50,
+      baseColor: '#00b000',
+      glowColor: '#00ffff',
+      easterEggs: true
+    };
 
-    var mainEl = document.getElementById('main');
-    if (!mainEl) return;
-
-    // Crear canvas con z-index: -1 (detrás de header/mensajes/footer)
-    var canvas = document.createElement('canvas');
-    canvas.id = 'cyberwhats-matrix-canvas';
-    canvas.style.cssText = [
-      'position: absolute',
-      'top: 0',
-      'left: 0',
-      'width: 100%',
-      'height: 100%',
-      'z-index: -1',
-      'pointer-events: none',
-      'opacity: 0.5'
-    ].join(' !important;') + ' !important';
-
-    // appendChild al FINAL (no insertBefore que rompe flex)
-    mainEl.appendChild(canvas);
-
-    // Configurar canvas de dibujo
-    var ctx = canvas.getContext('2d');
+    var canvas, ctx, matrixInterval;
     var fontSize = 14;
     var columns = 0;
     var drops = [];
-
+    var activeWords = [];
+    var SPECIAL_WORDS = ['TAK', 'KOVACS'];
     var chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789$#@&!<>{}[]|/\\+=~^';
+    var ro; // ResizeObserver instance
 
-    function resizeCanvas() {
-      canvas.width = mainEl.offsetWidth || mainEl.clientWidth || 800;
-      canvas.height = mainEl.offsetHeight || mainEl.clientHeight || 600;
-      columns = Math.floor(canvas.width / fontSize);
-      var newDrops = [];
-      for (var i = 0; i < columns; i++) {
-        newDrops[i] = drops[i] || Math.random() * -100;
+    function startMatrix() {
+      if (matrixInterval) clearInterval(matrixInterval);
+
+      var mainEl = document.getElementById('main');
+      if (!mainEl) {
+          // Si no hay chat abierto, reintentar en 1 segundo
+          setTimeout(startMatrix, 1000);
+          return; 
       }
-      drops = newDrops;
+
+      // Crear canvas si no existe
+      canvas = document.getElementById('cyberwhats-matrix-canvas');
+      if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.id = 'cyberwhats-matrix-canvas';
+        canvas.style.cssText = [
+          'position: absolute',
+          'top: 0',
+          'left: 0',
+          'width: 100%',
+          'height: 100%',
+          'z-index: -1',
+          'pointer-events: none',
+          'opacity: 0.5'
+        ].join(' !important;') + ' !important';
+        mainEl.appendChild(canvas);
+      }
+
+      ctx = canvas.getContext('2d');
+      resizeCanvas();
+
+      // Configurar Observer para mainEl si no existe aún
+      if (!ro && typeof ResizeObserver !== 'undefined') {
+          ro = new ResizeObserver(function () { resizeCanvas(); });
+          ro.observe(mainEl);
+      }
+
+      // Calcular intervalo basado en speed (Slider 20-100 -> ms 120-20)
+      var intervalMs = Math.max(10, 120 - config.speed);
+      
+      matrixInterval = setInterval(draw, intervalMs);
     }
 
-    resizeCanvas();
+    function resizeCanvas() {
+      var mainEl = document.getElementById('main');
+      if (!mainEl || !canvas) return;
+
+      canvas.width = mainEl.offsetWidth || mainEl.clientWidth || 800;
+      canvas.height = mainEl.offsetHeight || mainEl.clientHeight || 600;
+      
+      columns = Math.floor(canvas.width / fontSize);
+      var newDrops = [];
+      var newActiveWords = [];
+      for (var i = 0; i < columns; i++) {
+        newDrops[i] = drops[i] || Math.random() * -100;
+        newActiveWords[i] = (activeWords && activeWords[i]) || null;
+      }
+      drops = newDrops;
+      activeWords = newActiveWords;
+    }
 
     function draw() {
+      // Si el canvas o main han desaparecido, detener
       if (!document.getElementById('cyberwhats-matrix-canvas')) {
-        clearInterval(matrixInterval);
+        // Intentar recuperar
+        startMatrix();
         return;
       }
 
       // Fondo semi-transparente para efecto trail
-      ctx.fillStyle = 'rgba(11, 14, 17, 0.15)';
+      ctx.fillStyle = 'rgba(11, 14, 17, 0.25)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+      // Probabilidad de spawn: 1 - (density / 10000)
+      var spawnThreshold = 1 - (config.density / 10000);
+
       for (var i = 0; i < drops.length; i++) {
-        var char = chars[Math.floor(Math.random() * chars.length)];
+        var char = '';
+        var isSpecialWord = false;
+
+        // Lógica de palabras especiales
+        if (activeWords[i]) {
+          var wordObj = activeWords[i];
+          char = wordObj.word[wordObj.index];
+          isSpecialWord = true;
+          
+          ctx.fillStyle = (Math.random() > 0.5) ? '#ffffff' : config.glowColor;
+          ctx.shadowBlur = 0;
+
+          activeWords[i].index++;
+          if (activeWords[i].index >= wordObj.word.length) {
+            activeWords[i] = null;
+          }
+        } else {
+          char = chars[Math.floor(Math.random() * chars.length)];
+          
+          // Easter Egg: Palabras especiales (0.005%)
+          if (config.easterEggs && activeWords && Math.random() > 0.99995) {
+            var chosenWord = SPECIAL_WORDS[Math.floor(Math.random() * SPECIAL_WORDS.length)];
+            activeWords[i] = { word: chosenWord, index: 0 };
+          }
+
+          var rnd = Math.random();
+          if (rnd > 0.975) {
+            ctx.fillStyle = '#ffffff';
+          } else if (rnd > 0.95) {
+            ctx.fillStyle = config.glowColor;
+          } else if (rnd > 0.9) {
+            ctx.fillStyle = '#50ff50';
+          } else {
+            ctx.fillStyle = config.baseColor;
+          }
+        }
+
         var x = i * fontSize;
         var y = drops[i] * fontSize;
 
-        if (Math.random() > 0.95) {
-          ctx.fillStyle = '#00f0ff';
-          ctx.shadowColor = '#00f0ff';
-          ctx.shadowBlur = 8;
-        } else if (Math.random() > 0.9) {
-          ctx.fillStyle = '#50ff50';
-          ctx.shadowColor = '#50ff50';
-          ctx.shadowBlur = 4;
-        } else {
-          ctx.fillStyle = '#00cc00';
-          ctx.shadowColor = 'transparent';
-          ctx.shadowBlur = 0;
-        }
-
         ctx.font = fontSize + 'px monospace';
+        if (isSpecialWord) ctx.font = 'bold ' + fontSize + 'px monospace';
+        
         ctx.fillText(char, x, y);
-        ctx.shadowBlur = 0;
 
-        if (y > canvas.height && Math.random() > 0.975) {
+        if (y > canvas.height && Math.random() > spawnThreshold) {
           drops[i] = 0;
+          activeWords[i] = null;
         }
         drops[i]++;
       }
     }
 
-    // Animación a ~18 FPS
-    var matrixInterval = setInterval(draw, 55);
+    // Inicialización y Listeners de Storage
+    try {
+        if (typeof chrome !== 'undefined' && chrome.storage && chrome.runtime?.id) {
+            chrome.storage.local.get(['density', 'speed', 'baseColor', 'glowColor', 'easterEggs'], function(items) {
+                // Verificar si hubo error al leer (ej: contexto invalidado durante el callback)
+                if (chrome.runtime.lastError) {
+                    startMatrix();
+                    return;
+                }
+                
+                if (items.density) config.density = items.density;
+                if (items.speed) config.speed = items.speed;
+                if (items.baseColor) config.baseColor = items.baseColor;
+                if (items.glowColor) config.glowColor = items.glowColor;
+                if (items.easterEggs !== undefined) config.easterEggs = items.easterEggs;
+                
+                startMatrix();
+            });
 
-    // Redimensionar si cambia la ventana
-    window.addEventListener('resize', function () { resizeCanvas(); });
+            chrome.storage.onChanged.addListener(function(changes, namespace) {
+                if (namespace === 'local') {
+                    var needsRestart = false;
+                    if (changes.density) config.density = changes.density.newValue;
+                    if (changes.speed) {
+                        config.speed = changes.speed.newValue;
+                        needsRestart = true;
+                    }
+                    if (changes.baseColor) config.baseColor = changes.baseColor.newValue;
+                    if (changes.glowColor) config.glowColor = changes.glowColor.newValue;
+                    if (changes.easterEggs) config.easterEggs = changes.easterEggs.newValue;
 
-    // Observer para redimensionar si #main cambia
-    if (typeof ResizeObserver !== 'undefined') {
-      var ro = new ResizeObserver(function () { resizeCanvas(); });
-      ro.observe(mainEl);
+                    if (needsRestart) startMatrix();
+                }
+            });
+        } else {
+            startMatrix();
+        }
+    } catch (e) {
+        console.log('⚡ CyberWhats: Extension context invalidated (usando defaults) ⚡');
+        startMatrix();
     }
 
-    console.log('⚡ CyberWhats: Matrix rain activado (z-index:-1 dentro de #main) ⚡');
+    // Redimensionar con debounce (Listener global)
+    var resizeTimeout;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(function() {
+        resizeCanvas();
+      }, 200);
+    });
+
+    console.log('⚡ CyberWhats: Matrix rain configurado con éxito ⚡');
   }
 
   /* ══════════════════════════════════════════
@@ -735,7 +844,11 @@
      6. Activar chequeo periódico
      7. Inyectar Matrix rain en fondo del chat
      ══════════════════════════════════════════ */
+  var hasInitialized = false;
   function init() {
+    if (hasInitialized) return;
+    hasInitialized = true;
+    
     applyThemeVariables();
     injectGoogleFonts();
     injectCyberpunkCSS();

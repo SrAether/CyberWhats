@@ -1,7 +1,8 @@
 /*
- * ╔═══════════════════════════════════════════════════════╗
- * ║  CyberWhats — Cyberpunk Neon Theme for WhatsApp Web  ║
- * ╚═══════════════════════════════════════════════════════╝
+ * ╔════════════════════════════════════════════════════════════════════╗
+ * ║  CyberWhats — Cyberpunk Neon Theme for WhatsApp Web                  ║
+ * ║  Author: Aether - https://github.com/SrAether/                       ║
+ * ╚════════════════════════════════════════════════════════════════════╝
  *
  * NOTAS:
  * ──────
@@ -191,6 +192,8 @@ div[role="textbox"]:focus, input:focus {
   background-color: #252545 !important;
 }
 
+
+
 /* ── Message Bubble Polish ── */
 /* Quitar estilos del contenedor full-width */
 .message-in,
@@ -370,4 +373,37 @@ span.x1rv0e52 svg path {
 [data-icon="newsletter-outline"]:hover svg path {
   fill: #ff00a0 !important;
   filter: drop-shadow(0 0 8px rgba(255, 0, 160, 0.6));
+}
+
+/* ═══════════════════════════════════════
+   FIX: Badge de Mensajes No Leídos
+   ═══════════════════════════════════════
+   Soluciona el problema de texto negro sobre
+   fondo negro en el contador de mensajes.
+   Usa aria-label para ser independiente de
+   las clases ofuscadas.
+   ═══════════════════════════════════════ */
+span[aria-label*="mensajes no leídos"],
+span[aria-label*="unread messages"],
+span[aria-label*="mensagens não lidas"] {
+  background-color: #00f0ff !important; /* Cyan Cyberpunk */
+  color: #000000 !important;
+  border-radius: 50% !important;
+  box-shadow: 0 0 5px rgba(0, 240, 255, 0.6) !important;
+  min-width: 1.5em !important;
+  height: 1.5em !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-weight: bold !important;
+  font-size: 0.75rem !important; /* Asegurar tamaño legible */
+  padding: 0 4px !important;    /* Espacio para números grandes */
+}
+
+/* Forzar color del texto interno (el número) */
+span[aria-label*="mensajes no leídos"] > span,
+span[aria-label*="unread messages"] > span,
+span[aria-label*="mensagens não lidas"] > span {
+  color: #000000 !important;
+  font-weight: bold !important;
 }

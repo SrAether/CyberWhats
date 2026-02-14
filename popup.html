@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="cyber-panel">
+        <header>
+            <h1>CYBERWHATS <span class="version">v1.2</span></h1>
+            <div class="connection-status">
+                <div class="dot"></div> ONLINE
+            </div>
+        </header>
+
+        <div class="scan-line"></div>
+
+        <section class="controls">
+            <!-- Density Control -->
+            <div class="control-group">
+                <label for="density">DENSIDAD DE LLUVIA <span id="density-val"></span></label>
+                <input type="range" id="density" min="100" max="600" step="10" value="400">
+                <div class="range-bg"></div>
+            </div>
+
+            <!-- Speed Control -->
+            <div class="control-group">
+                <label for="speed">VELOCIDAD <span id="speed-val"></span></label>
+                <input type="range" id="speed" min="20" max="100" step="5" value="50"> 
+                <!-- Nota: En JS, menor intervalo = mayor velocidad. Invertiremos la lógica visualmente -->
+            </div>
+
+            <!-- Colors -->
+            <div class="control-row">
+                <div class="control-group half">
+                    <label for="baseColor">BASE</label>
+                    <div class="color-wrapper">
+                        <input type="color" id="baseColor" value="#00b000">
+                    </div>
+                </div>
+                <div class="control-group half">
+                    <label for="glowColor">GLOW</label>
+                    <div class="color-wrapper">
+                        <input type="color" id="glowColor" value="#00ffff">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Easter Eggs -->
+            <div class="control-row switch-row">
+                <label for="easterEggs">PROTOCOLO KOVACS (Easter Eggs)</label>
+                <label class="switch">
+                    <input type="checkbox" id="easterEggs" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </section>
+
+        <footer>
+            <button id="resetBtn">RESET SYSTEM</button>
+        </footer>
+    </div>
+    <script src="popup.js"></script>
+</body>
+</html>
