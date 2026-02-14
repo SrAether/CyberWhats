@@ -134,3 +134,52 @@
   visibility: visible;
   transition: opacity 0.3s ease 0.15s, visibility 0s linear 0s !important;
 }
+
+/* ═══════════════════════════════════════
+   Resize Handle — Barra de arrastre
+   ═══════════════════════════════════════ */
+.cyber-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 9998;
+  background: transparent;
+  transition: background 0.2s ease;
+}
+
+/* Linea sutil visible siempre */
+.cyber-resize-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  height: 100%;
+  background: rgba(0, 240, 255, 0.15);
+  transition: all 0.2s ease;
+}
+
+/* Hover: línea más visible + glow */
+.cyber-resize-handle:hover::before,
+.cyber-resize-active::before {
+  width: 3px !important;
+  background: rgba(0, 240, 255, 0.6) !important;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.4),
+              0 0 16px rgba(0, 240, 255, 0.2) !important;
+}
+
+/* Activo: color más intenso */
+.cyber-resize-active::before {
+  background: #00f0ff !important;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.6),
+              0 0 24px rgba(0, 240, 255, 0.3) !important;
+}
+
+/* Ocultar handle cuando sidebar está colapsado */
+.cyber-sidebar-parent.sidebar-collapsed > .cyber-resize-handle {
+  display: none !important;
+}

@@ -33,6 +33,7 @@
   var _intervalActive = false;
 
   const STORAGE_KEY = 'cyberwhats-sidebar-collapsed';
+  const WIDTH_STORAGE_KEY = 'cyberwhats-sidebar-width';
 
   /* ══════════════════════════════════════════
      PALETA CYBERPUNK
@@ -449,7 +450,105 @@
       });
     }
 
+    // Inicializar resize handle
+    initSidebarResize(sidebarParent);
+
     console.log('⚡ CyberWhats: Sidebar toggle inicializado ⚡');
+  }
+
+  /* ══════════════════════════════════════════
+     SIDEBAR RESIZE — Handle de arrastre
+     ══════════════════════════════════════════
+     Permite redimensionar el sidebar arrastrando
+     una barra entre el sidebar y el chat.
+     El ancho se guarda en localStorage.
+     Min: 150px, Max: 600px.
+     ══════════════════════════════════════════ */
+  function initSidebarResize(sidebarParent) {
+    // No duplicar
+    if (sidebarParent.querySelector('.cyber-resize-handle')) return;
+
+    // Guardar ancho original de WhatsApp
+    var originalWidth = sidebarParent.offsetWidth || 420;
+
+    // Cargar ancho guardado
+    var savedWidth = null;
+    try { savedWidth = localStorage.getItem(WIDTH_STORAGE_KEY); } catch(e) {}
+    if (savedWidth) {
+      savedWidth = parseInt(savedWidth, 10);
+      if (savedWidth >= 150 && savedWidth <= 600 && !sidebarParent.classList.contains('sidebar-collapsed')) {
+        sidebarParent.style.setProperty('width', savedWidth + 'px', 'important');
+        sidebarParent.style.setProperty('min-width', savedWidth + 'px', 'important');
+        sidebarParent.style.setProperty('flex-basis', savedWidth + 'px', 'important');
+      }
+    }
+
+    // Crear resize handle
+    var handle = document.createElement('div');
+    handle.className = 'cyber-resize-handle';
+    sidebarParent.appendChild(handle);
+
+    var isDragging = false;
+    var startX = 0;
+    var startWidth = 0;
+
+    handle.addEventListener('mousedown', function(e) {
+      // No permitir resize si está colapsado
+      if (sidebarParent.classList.contains('sidebar-collapsed')) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      isDragging = true;
+      startX = e.clientX;
+      startWidth = sidebarParent.offsetWidth;
+
+      // Desactivar transiciones durante el drag
+      sidebarParent.style.setProperty('transition', 'none', 'important');
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+      handle.classList.add('cyber-resize-active');
+    });
+
+    document.addEventListener('mousemove', function(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+
+      var delta = e.clientX - startX;
+      var newWidth = Math.max(150, Math.min(600, startWidth + delta));
+
+      sidebarParent.style.setProperty('width', newWidth + 'px', 'important');
+      sidebarParent.style.setProperty('min-width', newWidth + 'px', 'important');
+      sidebarParent.style.setProperty('flex-basis', newWidth + 'px', 'important');
+    });
+
+    document.addEventListener('mouseup', function() {
+      if (!isDragging) return;
+      isDragging = false;
+
+      // Restaurar transiciones
+      sidebarParent.style.removeProperty('transition');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      handle.classList.remove('cyber-resize-active');
+
+      // Guardar ancho
+      var finalWidth = sidebarParent.offsetWidth;
+      try { localStorage.setItem(WIDTH_STORAGE_KEY, finalWidth.toString()); } catch(e) {}
+    });
+
+    // Doble click en handle → restaurar ancho original
+    handle.addEventListener('dblclick', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (sidebarParent.classList.contains('sidebar-collapsed')) return;
+
+      sidebarParent.style.setProperty('width', originalWidth + 'px', 'important');
+      sidebarParent.style.setProperty('min-width', originalWidth + 'px', 'important');
+      sidebarParent.style.setProperty('flex-basis', originalWidth + 'px', 'important');
+      try { localStorage.setItem(WIDTH_STORAGE_KEY, originalWidth.toString()); } catch(e) {}
+    });
+
+    console.log('⚡ CyberWhats: Sidebar resize inicializado ⚡');
   }
 
   /* ══════════════════════════════════════════
