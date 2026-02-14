@@ -1,0 +1,234 @@
+/*
+ * ╔═══════════════════════════════════════════════════════╗
+ * ║  CyberWhats — Cyberpunk Neon Theme for WhatsApp Web  ║
+ * ╚═══════════════════════════════════════════════════════╝
+ *
+ * NOTAS:
+ * ──────
+ * - La fuente Rajdhani se carga desde content.js (no @import)
+ *   para evitar bloqueos por CSP de WhatsApp.
+ * - El color base es #0b0e11 (unificado con content.js).
+ * - Selectores genéricos como ul[class*="_"] fueron reemplazados
+ *   por selectores semánticos más precisos ([role="menu"]).
+ * - Se agregó protección para no romper SVGs de WhatsApp.
+ */
+
+/* ── Global Font ──
+   NOTA: @import fue removido. La fuente se carga
+   desde content.js via <link> para evitar CSP issues.
+   ────────────────────────────────────────── */
+body, button, input, div, span, textarea {
+  font-family: 'Rajdhani', 'Segoe UI', 'Helvetica Neue', sans-serif !important;
+  letter-spacing: 0.3px;
+}
+
+/* ── NUCLEAR DARK MODE ──
+   Color unificado: #0b0e11 (misma paleta que content.js)
+   NOTA: ._aigw fue REMOVIDO de este selector porque es el
+   contenedor layout del sidebar. Al hacerlo opaco, tapa el
+   panel de conversación que está al lado. Los hijos de ._aigw
+   (header, #side, etc.) ya tienen sus propios fondos oscuros.
+   ────────────────────────────────────────── */
+body, #app, .app-wrapper-web, ._aigv, ._aihg, ._aiic, 
+[data-testid="intro-text"], [data-testid="cell-frame-container"],
+.x1xc408v, .x129tdwq, .x15urzxu, .x13fuv20, .x18b5jzi, .x1q0q8m5,
+div[data-testid="visual-content"], div[role="main"],
+[data-asset-chat-background-light] {
+  background-color: #0b0e11 !important;
+}
+
+/* ══════════════════════════════════════════════════════
+   Sidebar container: FORZAR TRANSPARENCIA
+   ══════════════════════════════════════════════════════
+   PROBLEMA: El div ._aigw que envuelve el sidebar tiene
+   clases utilitarias de WhatsApp (x5yr21d, x9f619, etc.)
+   que aplican backgrounds con alta especificidad. Además,
+   las CSS variables (--panel-background, --background-default)
+   le dan fondo opaco que tapa el panel de conversación.
+   
+   SOLUCIÓN: Selectores con MÁXIMA especificidad + !important
+   en todas las propiedades de background posibles.
+   ══════════════════════════════════════════════════════ */
+
+/* Especificidad MÁXIMA — usar .cyber-sidebar-parent que JS agrega */
+div.cyber-sidebar-parent,
+div.cyber-sidebar-parent._aigw,
+div.cyber-sidebar-parent._as6h,
+._aigw._as6h {
+  background-color: transparent !important;
+  background-image: none !important;
+  background: transparent !important;
+}
+
+/* Forzar también con ID del app como padre */
+#app .cyber-sidebar-parent,
+#app > div > ._aigw {
+  background-color: transparent !important;
+  background-image: none !important;
+  background: transparent !important;
+}
+
+/* ── #side: fondo propio del sidebar ──
+   Como el contenedor padre es transparente, #side y la
+   header necesitan sus propios fondos oscuros */
+#side {
+  background-color: #0b0e11 !important;
+}
+
+/* Header del sidebar también necesita fondo propio */
+.cyber-sidebar-parent > header,
+.cyber-sidebar-parent > header > header {
+  background-color: rgba(16, 16, 24, 0.95) !important;
+}
+
+div[data-testid="conversation-panel-body"] {
+  background-image: none !important;
+  background-color: transparent !important;
+}
+
+/* ── Grid Background Pattern ── */
+.app-wrapper-web::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-image: 
+    linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── Glassmorphism Headers ── */
+header,
+[data-testid="chat-list-header"], 
+[data-testid="conversation-header"] {
+  background-color: rgba(16, 16, 24, 0.75) !important;
+  backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid rgba(0, 240, 255, 0.3) !important;
+  z-index: 100 !important;
+}
+
+/* ── Drawer / Settings Fixes ──
+   NOTA: div[class*="_aigw"] fue REMOVIDO porque
+   atrapa al sidebar principal y le aplica blur,
+   causando desenfoque en la lista de chats. */
+[data-testid="drawer-left"], 
+[data-testid="settings-drawer"],
+div[class*="_aigv"] { 
+  background-color: #0a0a0f !important;
+  border-right: 1px solid rgba(0, 240, 255, 0.3) !important;
+  backdrop-filter: blur(10px) !important;
+}
+
+/* Hover para botones dentro del sidebar únicamente
+   NOTA: Antes era div[role="button"]:hover que capturaba TODOS
+   los botones. Ahora es más específico al panel lateral. */
+#pane-side div[role="button"]:hover,
+[data-testid="drawer-left"] div[role="button"]:hover {
+  background-color: #1a1a2e !important;
+  box-shadow: inset 2px 0 0 #00f0ff !important;
+}
+
+/* ── CHAT LIST VISIBILITY FIX (CRITICAL) ── */
+html[dir] #pane-side [role="row"],
+#pane-side [role="row"] {
+  background-color: transparent !important;
+  border-bottom: 1px solid rgba(0, 240, 255, 0.05) !important;
+  transition: background-color 0.2s ease;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+html[dir] #pane-side [role="row"]:hover,
+#pane-side [role="row"]:hover {
+  background-color: rgba(0, 240, 255, 0.05) !important;
+}
+
+/* Force Text Colors (con protección SVG)
+   NOTA: Se excluyen SVGs para no romper los iconos nativos */
+html[dir] #pane-side [role="row"] *:not(svg):not(path):not(circle),
+#pane-side [role="row"] *:not(svg):not(path):not(circle) {
+  color: #b0b0cf !important;
+  visibility: visible !important;
+}
+
+html[dir] #pane-side [role="row"] span[title], 
+html[dir] #pane-side [role="row"] div[title],
+#pane-side [role="row"] span[title], 
+#pane-side [role="row"] div[title] {
+  color: #00f0ff !important;
+  font-weight: 700 !important;
+  text-shadow: 0 0 5px rgba(0, 240, 255, 0.3) !important;
+}
+
+/* Active Chat */
+[aria-selected="true"] {
+  background-color: rgba(0, 240, 255, 0.15) !important;
+  border-left: 4px solid #00f0ff !important;
+}
+
+/* ── Search & Input Styling ── */
+div[role="textbox"], input {
+  background-color: #1a1a2e !important;
+  color: #e0e0ee !important;
+  border: 1px solid rgba(0, 240, 255, 0.1) !important;
+  border-radius: 4px !important;
+  transition: all 0.3s ease;
+}
+
+div[role="textbox"]:focus, input:focus {
+  border-color: #00f0ff !important;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.4) !important;
+  background-color: #252545 !important;
+}
+
+/* ── Message Bubble Polish ── */
+.message-in {
+  border-radius: 0 12px 12px 12px !important;
+  border: 1px solid rgba(0, 240, 255, 0.1) !important;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.3) !important;
+}
+.message-out {
+  border-radius: 12px 0 12px 12px !important;
+  border: 1px solid rgba(0, 240, 255, 0.15) !important;
+  background: linear-gradient(135deg, #0d0d25 0%, #1a1a35 100%) !important;
+}
+
+/* ── Unread Badge Pulse ── */
+[aria-label*="unread"] {
+  background-color: #ff00a0 !important;
+  color: #fff !important;
+  box-shadow: 0 0 10px #ff00a0 !important; 
+  animation: pulse-magenta 2s infinite;
+}
+
+@keyframes pulse-magenta {
+  0% { box-shadow: 0 0 0 0 rgba(255, 0, 160, 0.7); }
+  70% { box-shadow: 0 0 0 6px rgba(255, 0, 160, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 0, 160, 0); }
+}
+
+/* ── Scrollbar Styling ── */
+::-webkit-scrollbar { width: 8px !important; }
+::-webkit-scrollbar-track { background: #0b0e11 !important; }
+::-webkit-scrollbar-thumb { 
+  background: linear-gradient(to bottom, #00f0ff, #ff00a0) !important; 
+  border-radius: 4px;
+}
+
+/* ── Context Menu ──
+   NOTA: Se eliminó ul[class*="_"] (demasiado genérico, capturaba
+   cualquier <ul> con clase autogenerada). Ahora solo usa [role="menu"]
+   que es el selector semántico correcto para menús contextuales. */
+[role="menu"] {
+  background-color: #101018 !important;
+  border: 1px solid #00f0ff !important;
+  box-shadow: 0 0 15px rgba(0, 240, 255, 0.15) !important;
+  backdrop-filter: blur(10px);
+}
+
+[role="menuitem"]:hover {
+  background-color: #1a1a2e !important;
+  color: #00f0ff !important;
+}

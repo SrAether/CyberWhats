@@ -1,0 +1,185 @@
+/*
+ * ╔══════════════════════════════════════════╗
+ * ║  CyberWhats — Collapsible Sidebar Styles ║
+ * ╚══════════════════════════════════════════╝
+ */
+
+/* ═══════════════════════════════════════
+   Toggle Button
+   ═══════════════════════════════════════ */
+.cyber-sidebar-toggle {
+  position: absolute;
+  top: 50%;
+  right: -14px;
+  transform: translateY(-50%);
+  z-index: 9999;
+  width: 28px;
+  height: 56px;
+  background: var(--cyber-bg-mid, #12121a);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5), 0 0 6px rgba(0, 240, 255, 0.1);
+  padding: 0;
+  outline: none;
+}
+
+.cyber-sidebar-toggle:hover {
+  background: var(--cyber-bg-light, #1a1a2e);
+  border-color: rgba(0, 240, 255, 0.5);
+  box-shadow: 2px 0 15px rgba(0, 0, 0, 0.6), 0 0 12px rgba(0, 240, 255, 0.3);
+}
+
+.cyber-sidebar-toggle:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+/* Toggle icon */
+.cyber-sidebar-toggle-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-right: 2px solid #00f0ff;
+  border-bottom: 2px solid #00f0ff;
+  transform: rotate(135deg);
+  margin-left: 4px;
+  transition: transform 0.3s ease, border-color 0.3s ease;
+  filter: drop-shadow(0 0 3px rgba(0, 240, 255, 0.5));
+}
+
+.cyber-sidebar-toggle:hover .cyber-sidebar-toggle-icon {
+  border-color: #00f0ff;
+  filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.8));
+}
+
+/* ═══════════════════════════════════════
+   Sidebar Parent — Collapsible Container
+   ═══════════════════════════════════════ */
+
+/* The parent container of #side needs position:relative for the toggle button */
+.cyber-sidebar-parent {
+  position: relative !important;
+  transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              min-width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              flex-basis 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  overflow: visible !important;
+  will-change: width, min-width, flex-basis; /* Optimiza la animación de colapso */
+}
+
+/* ═══════════════════════════════════════
+   Collapsed State
+   ═══════════════════════════════════════ */
+.cyber-sidebar-parent.sidebar-collapsed {
+  width: 68px !important;
+  min-width: 68px !important;
+  max-width: 68px !important;
+  flex-basis: 68px !important;
+}
+
+/* Rotate the toggle arrow when collapsed */
+.cyber-sidebar-parent.sidebar-collapsed .cyber-sidebar-toggle-icon {
+  transform: rotate(-45deg);
+  margin-left: -2px;
+  border-color: var(--cyber-magenta, #ff00a0);
+  filter: drop-shadow(0 0 3px rgba(255, 0, 160, 0.5));
+}
+
+.cyber-sidebar-parent.sidebar-collapsed .cyber-sidebar-toggle {
+  border-color: rgba(255, 0, 160, 0.3);
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5), 0 0 6px rgba(255, 0, 160, 0.15);
+}
+
+.cyber-sidebar-parent.sidebar-collapsed .cyber-sidebar-toggle:hover {
+  border-color: rgba(255, 0, 160, 0.6);
+  box-shadow: 2px 0 15px rgba(0, 0, 0, 0.6), 0 0 12px rgba(255, 0, 160, 0.3);
+}
+
+.cyber-sidebar-parent.sidebar-collapsed .cyber-sidebar-toggle:hover .cyber-sidebar-toggle-icon {
+  border-color: var(--cyber-magenta, #ff00a0);
+  filter: drop-shadow(0 0 6px rgba(255, 0, 160, 0.8));
+}
+
+/* Hide text content when collapsed, keep avatars visible */
+.cyber-sidebar-parent.sidebar-collapsed #side {
+  overflow: hidden !important;
+}
+
+/* Hide search bar when collapsed */
+.cyber-sidebar-parent.sidebar-collapsed div[data-testid="chat-list-search"] {
+  opacity: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  transition: all 0.3s ease !important;
+}
+
+/* Hide header actions when collapsed (keep minimal) */
+.cyber-sidebar-parent.sidebar-collapsed #side > header > div:last-child {
+  opacity: 0 !important;
+  width: 0 !important;
+  overflow: hidden !important;
+  transition: opacity 0.2s ease !important;
+}
+
+/* Hide text next to avatars in chat list when collapsed */
+.cyber-sidebar-parent.sidebar-collapsed div[data-testid="cell-frame-container"] > div > div:nth-child(2) {
+  opacity: 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  transition: opacity 0.25s ease, width 0.35s ease !important;
+}
+
+/* Center avatars when collapsed */
+.cyber-sidebar-parent.sidebar-collapsed div[data-testid="cell-frame-container"] {
+  justify-content: center !important;
+  padding: 8px 0 !important;
+}
+
+/* Ensure avatars are still visible */
+.cyber-sidebar-parent.sidebar-collapsed div[data-testid="cell-frame-container"] > div > div:first-child {
+  opacity: 1 !important;
+  flex-shrink: 0 !important;
+}
+
+/* Show tooltip with chat name on hover when collapsed */
+.cyber-sidebar-parent.sidebar-collapsed div[data-testid="cell-frame-container"]:hover {
+  position: relative !important;
+}
+
+/* Unread badges should still be visible when collapsed */
+.cyber-sidebar-parent.sidebar-collapsed span[data-testid="icon-unread-count"],
+.cyber-sidebar-parent.sidebar-collapsed div[data-testid="unread-count"] {
+  position: absolute !important;
+  top: 2px !important;
+  right: 2px !important;
+  z-index: 10 !important;
+  opacity: 1 !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  font-size: 0.65rem !important;
+}
+
+/* ═══════════════════════════════════════
+   Expanded State Transitions
+   (smooth un-collapse)
+   ═══════════════════════════════════════ */
+.cyber-sidebar-parent:not(.sidebar-collapsed) div[data-testid="chat-list-search"] {
+  transition: all 0.3s ease 0.1s !important;
+}
+
+.cyber-sidebar-parent:not(.sidebar-collapsed) #side > header > div:last-child {
+  transition: opacity 0.3s ease 0.15s !important;
+}
+
+.cyber-sidebar-parent:not(.sidebar-collapsed) div[data-testid="cell-frame-container"] > div > div:nth-child(2) {
+  transition: opacity 0.3s ease 0.1s, width 0.35s ease !important;
+}

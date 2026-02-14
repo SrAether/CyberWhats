@@ -1,0 +1,558 @@
+/*
+ * ╔══════════════════════════════════════════════════╗
+ * ║  CyberWhats — Content Script v7 (Robustified)   ║
+ * ╚══════════════════════════════════════════════════╝
+ *
+ * NOTAS DE ARQUITECTURA:
+ * ─────────────────────
+ * 1. Aplica variables CSS cyberpunk directamente al <html> y <body>.
+ * 2. Inyecta 'cyberpunk.css' via <link> tag (web_accessible_resources).
+ * 3. Inyecta Google Fonts directamente desde JS (evita @import bloqueante).
+ * 4. MutationObserver ROBUSTO: vigila childList+subtree para detectar
+ *    cuando WhatsApp reconstruye su DOM (SPA navigation).
+ * 5. Chequeo periódico (cada 5s) para reinyectar CSS/variables/sidebar
+ *    si WhatsApp los "nukea".
+ * 6. Sidebar toggle colapsable con persistencia en localStorage.
+ *
+ * CADENA DE PENSAMIENTO — ¿Por qué estos cambios?
+ * ─────────────────────────────────────────────────
+ * - El color base se unificó a #0b0e11 (antes #05050a en JS vs #0b0e11 en CSS,
+ *   causando parches de diferente tono).
+ * - @import en CSS inyectado puede fallar por CSP → se carga la fuente desde JS.
+ * - El observer anterior solo vigilaba style del <html>, insuficiente para un SPA.
+ * - Se añadió try/catch alrededor de chrome.runtime.getURL() por estabilidad.
+ * - El intervalo periódico es un "safety net": si algo falla, se recupera en 5s.
+ */
+
+(function () {
+  'use strict';
+  console.log('⚡ CyberWhats: Content script loaded ⚡');
+
+  /* ── Flags de control (evitar duplicados) ── */
+  var _observerActive = false;
+  var _intervalActive = false;
+
+  const STORAGE_KEY = 'cyberwhats-sidebar-collapsed';
+
+  /* ══════════════════════════════════════════
+     PALETA CYBERPUNK
+     ══════════════════════════════════════════
+     NOTA: Se unificó bgDeep a #0b0e11 para
+     coincidir con cyberpunk.css y evitar
+     parches de color inconsistentes.
+     ══════════════════════════════════════════ */
+  const C = {
+    bgDeep:       '#0b0e11',    // ← Antes era #05050a, unificado con cyberpunk.css
+    bgPanel:      '#0a0a0f',
+    bgSurface:    '#101018',
+    bgHover:      '#1a1a2e',
+    bgActive:     '#252545',
+    cyan:         '#00f0ff',
+    magenta:      '#ff00a0',
+    green:        '#00ff88',
+    textPrimary:  '#e0e0ee',
+    textSecondary:'#8888aa',
+    textMuted:    '#b0b0cf',
+    borderGlow:   'rgba(0, 240, 255, 0.3)',
+    borderSubtle: 'rgba(0, 240, 255, 0.1)',
+  };
+
+  /* ══════════════════════════════════════════
+     CSS VARIABLE OVERRIDES
+     ══════════════════════════════════════════
+     Se aplican directamente al <html> y <body>
+     con !important para prevalecer sobre los
+     estilos nativos de WhatsApp.
+     ══════════════════════════════════════════ */
+  const cssVarOverrides = {
+    // Core backgrounds
+    '--startup-background':           C.bgDeep,
+    '--splashscreen-startup-background': C.bgDeep,
+    '--app-background':               C.bgDeep,
+    '--app-background-rgb':           '11, 14, 17',  // ← Actualizado para #0b0e11
+    '--app-background-stripe':        C.bgPanel,
+    '--background-default':           C.bgDeep,
+    '--background-default-hover':     C.bgHover,
+    '--background-default-active':    C.bgActive,
+
+    // Panels
+    '--panel-background':             C.bgDeep,
+    '--panel-background-rgb':         '11, 14, 17',
+    '--panel-background-colored':     C.bgPanel,
+    '--panel-background-colored-deeper': C.bgDeep,
+    '--panel-background-colored-rgb': '10, 10, 15',
+    '--panel-background-selected':    C.bgActive,
+    '--panel-header-background':      'rgba(16, 16, 24, 0.8)',
+    '--panel-input-background':       C.bgHover,
+
+    // Drawer (Settings/Profile)
+    '--drawer-background':            C.bgPanel,
+    '--drawer-background-deep':       C.bgDeep,
+    '--drawer-section-background':    C.bgSurface,
+    '--drawer-gallery-background':    C.bgDeep,
+    '--drawer-header-title-background': C.bgSurface,
+
+    // Search & Inputs
+    '--search-container-background':  C.bgSurface,
+    '--search-input-background':      C.bgHover,
+    '--search-input-container-background': C.bgSurface,
+
+    // Conversation
+    '--conversation-panel-background':     C.bgDeep,
+    '--conversation-panel-background-rgb': '11, 14, 17',
+    '--conversation-compose-background':   C.bgSurface,
+    '--compose-input-background':          C.bgHover,
+    '--compose-input-border':              C.borderGlow,
+
+    // Bubbles
+    '--chat-background':              C.bgDeep,
+    '--incoming-background':          C.bgSurface,
+    '--incoming-background-rgb':      '16, 16, 24',
+    '--incoming-background-deeper':   C.bgPanel,
+    '--incoming-background-selected': C.bgHover,
+    '--outgoing-background':          '#0d0d25',
+    '--outgoing-background-rgb':      '13, 13, 37',
+    '--outgoing-background-deeper':   '#0a0a20',
+    '--outgoing-background-selected': '#1a1a35',
+
+    // WDS (WhatsApp Design System)
+    '--WDS-systems-bubble-surface-incoming': C.bgSurface,
+    '--WDS-systems-bubble-surface-outgoing': '#0d0d25',
+    '--WDS-lines-divider':           C.borderSubtle,
+
+    // Text (Alto Contraste)
+    '--primary':           C.textPrimary,
+    '--primary-rgb':       '224, 224, 238',
+    '--primary-strong':    '#ffffff',
+    '--primary-strongest': '#ffffff',
+    '--primary-title':     C.cyan,
+    '--secondary':         C.textSecondary,
+    '--secondary-rgb':     '136, 136, 170',
+    '--secondary-stronger':'#aaaacc',
+    '--tertiary':          C.textMuted,
+    '--text-primary':      C.textPrimary,
+    '--text-secondary':    C.textSecondary,
+    '--title-rgb':         '0, 240, 255',
+    '--message-primary':   C.textPrimary,
+    '--media-primary':     C.textPrimary,
+    '--media-secondary':   C.textSecondary,
+
+    // Icons
+    '--icon':              C.textSecondary,
+    '--icon-lighter':      C.textMuted,
+    '--icon-fixed':        C.textSecondary,
+    '--icon-high-emphasis': C.cyan,
+    '--panel-header-icon': C.textSecondary,
+
+    // Accents
+    '--button-primary':            C.cyan,
+    '--button-primary-background': C.cyan,
+    '--button-secondary':          C.textSecondary,
+    '--button-round-background':   C.bgSurface,
+    '--unread-marker-background':  C.magenta,
+    '--unread-marker-text':        '#ffffff',
+    '--ptt-blue':     C.cyan,
+    '--tick':         C.textMuted,
+    '--tick-ack':     C.cyan,
+    '--blue-lighter': C.cyan,
+
+    // Borders & UI
+    '--border-default':  C.borderGlow,
+    '--border-stronger': C.cyan,
+    '--border-list':     C.borderSubtle,
+    '--border-header':   C.borderGlow,
+    '--border-panel':    C.borderGlow,
+    '--dropdown-background':       C.bgSurface,
+    '--dropdown-background-hover': C.bgHover,
+    '--modal-background':          C.bgPanel,
+    '--modal-backdrop':            'rgba(0, 0, 0, 0.85)',
+    '--tooltip-background':        C.bgSurface,
+    '--scrollbar':       C.cyan,
+    '--scrollbar-hover': '#e0e0ee',
+    '--input-background':  C.bgHover,
+    '--input-placeholder': C.textMuted,
+    '--link': C.cyan,
+    '--highlight':     'rgba(0, 240, 255, 0.2)',
+    '--focus-ring':    C.cyan,
+    '--shadow':           'rgba(0, 0, 0, 0.5)',
+    '--white':            C.textPrimary,
+    '--black':            C.bgDeep,
+    '--status-primary':   C.green,
+    '--status-secondary': C.cyan,
+  };
+
+  /* ══════════════════════════════════════════
+     FUNCIÓN: Aplicar variables CSS al DOM
+     ══════════════════════════════════════════
+     LÓGICA: Itera sobre todas las variables
+     definidas y las aplica con setProperty +
+     !important tanto al <html> como al <body>.
+     También fuerza el background-color del body.
+     ══════════════════════════════════════════ */
+  function applyThemeVariables() {
+    var root = document.documentElement;
+    var body = document.body;
+    for (var prop in cssVarOverrides) {
+      root.style.setProperty(prop, cssVarOverrides[prop], 'important');
+      if (body) body.style.setProperty(prop, cssVarOverrides[prop], 'important');
+    }
+    if (body) body.style.setProperty('background-color', C.bgDeep, 'important');
+  }
+
+  /* ══════════════════════════════════════════
+     FUNCIÓN: Inyectar Google Fonts desde JS
+     ══════════════════════════════════════════
+     LÓGICA: Se reemplazó el @import de
+     cyberpunk.css porque puede fallar por
+     CSP de WhatsApp. Al inyectar un <link>
+     directamente, el navegador lo trata como
+     recurso del content script, evitando el
+     bloqueo.
+     ══════════════════════════════════════════ */
+  function injectGoogleFonts() {
+    if (document.getElementById('cyberwhats-font-link')) return;
+
+    try {
+      var link = document.createElement('link');
+      link.id = 'cyberwhats-font-link';
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&display=swap';
+      document.head.appendChild(link);
+      console.log('⚡ CyberWhats: Google Fonts <link> inyectado ⚡');
+    } catch (e) {
+      console.warn('⚡ CyberWhats: No se pudo cargar Google Fonts:', e.message);
+      // No es crítico — la fuente fallback (Segoe UI) se usará automáticamente
+    }
+  }
+
+  /* ══════════════════════════════════════════
+     FUNCIÓN: Inyectar cyberpunk.css via <link>
+     ══════════════════════════════════════════
+     LÓGICA: Se envuelve chrome.runtime.getURL
+     en try/catch porque puede no estar
+     disponible si el service worker se reinicia
+     ══════════════════════════════════════════ */
+  function injectCyberpunkCSS() {
+    if (document.getElementById('cyberwhats-css-link')) return;
+
+    try {
+      var link = document.createElement('link');
+      link.id = 'cyberwhats-css-link';
+      link.rel = 'stylesheet';
+      link.href = chrome.runtime.getURL('cyberpunk.css');
+      document.head.appendChild(link);
+      console.log('⚡ CyberWhats: CSS <link> inyectado ⚡');
+    } catch (e) {
+      console.warn('⚡ CyberWhats: Error al inyectar CSS:', e.message);
+      // Fallback: el tema se aplicará parcialmente solo via variables CSS
+    }
+  }
+
+  /* ══════════════════════════════════════════
+     FUNCIÓN: Verificar y reinyectar recursos
+     ══════════════════════════════════════════
+     LÓGICA: Esta función actúa como "safety
+     net". WhatsApp como SPA puede destruir
+     elementos del <head> o reconstruir #side.
+     Este chequeo se ejecuta periódicamente
+     para asegurar que todo siga inyectado.
+     ══════════════════════════════════════════ */
+  function ensureResourcesInjected() {
+    // 1. Verificar que el <link> de cyberpunk.css existe
+    if (!document.getElementById('cyberwhats-css-link')) {
+      console.log('⚡ CyberWhats: Reinyectando CSS (fue eliminado del DOM) ⚡');
+      injectCyberpunkCSS();
+    }
+
+    // 2. Verificar que el <link> de Google Fonts existe
+    if (!document.getElementById('cyberwhats-font-link')) {
+      console.log('⚡ CyberWhats: Reinyectando Google Fonts ⚡');
+      injectGoogleFonts();
+    }
+
+    // 3. Reaplicar variables CSS (WhatsApp puede sobreescribirlas)
+    applyThemeVariables();
+
+    // 4. Verificar que el sidebar toggle sigue presente
+    var sidebarParent = document.querySelector('.cyber-sidebar-parent');
+    if (!sidebarParent || !sidebarParent.querySelector('.cyber-sidebar-toggle')) {
+      // El sidebar toggle fue destruido o #side fue reconstruido
+      initSidebar();
+    }
+
+    // 5. FORZAR transparencia del sidebar parent (contra clases utilitarias)
+    forceSidebarTransparency();
+  }
+
+  /* ══════════════════════════════════════════
+     FUNCIÓN: MutationObserver ROBUSTO
+     ══════════════════════════════════════════
+     LÓGICA: El observer anterior solo vigilaba
+     cambios de atributo 'style' en el <html>.
+     El nuevo observer vigila:
+     - Atributos 'style' del <html> (como antes)
+     - childList + subtree del <body> → detecta
+       cuando WhatsApp destruye/recrea nodos
+     Esto es CRÍTICO porque WhatsApp es un SPA
+     y constantemente reemplaza secciones del DOM.
+     ══════════════════════════════════════════ */
+  function watchAndReapply() {
+    // Prevenir observers duplicados
+    if (_observerActive) return;
+    _observerActive = true;
+
+    // Observer 1: Vigila cambios de estilo en <html>
+    var styleObserver = new MutationObserver(function () {
+      applyThemeVariables();
+    });
+    styleObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style', 'class'],
+    });
+
+    // Observer 2: Vigila reconstrucciones del DOM en <body>
+    // Usa debounce para evitar spam de callbacks
+    var debounceTimer = null;
+    var domObserver = new MutationObserver(function () {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(function () {
+        ensureResourcesInjected();
+      }, 300); // 300ms de debounce — suficiente para agrupar mutaciones rápidas
+    });
+    domObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+
+    console.log('⚡ CyberWhats: Observers activos (style + DOM) ⚡');
+  }
+
+  /* ══════════════════════════════════════════
+     FUNCIÓN: Intervalo de chequeo periódico
+     ══════════════════════════════════════════
+     LÓGICA: Actúa como última línea de defensa.
+     Cada 5 segundos verifica que todos los
+     recursos siguen inyectados. Es un "safety
+     net" por si algún edge case escapa a los
+     MutationObservers.
+     ══════════════════════════════════════════ */
+  function startPeriodicCheck() {
+    if (_intervalActive) return;
+    _intervalActive = true;
+
+    setInterval(function () {
+      ensureResourcesInjected();
+    }, 5000); // Cada 5 segundos — balance entre performance y reactividad
+
+    console.log('⚡ CyberWhats: Chequeo periódico activo (5s) ⚡');
+  }
+
+  /* ══════════════════════════════════════════
+     SIDEBAR TOGGLE — Lógica de colapso
+     ══════════════════════════════════════════
+     NOTA: Se mantuvo la lógica original pero 
+     se mejoró con protección contra #side 
+     destruido. initSidebar() puede llamarse
+     múltiples veces sin duplicar botones.
+     ══════════════════════════════════════════ */
+  function findSidebarParent() {
+    var side = document.querySelector('#side');
+    if (!side) return null;
+    var parent = side.parentElement;
+    while (parent && parent.id !== 'app') {
+      var style = window.getComputedStyle(parent);
+      if (style.flexBasis !== 'auto' || style.width.indexOf('px') > -1 || style.width.indexOf('%') > -1) {
+        return parent;
+      }
+      parent = parent.parentElement;
+    }
+    return side.parentElement;
+  }
+
+  function createToggleButton() {
+    var button = document.createElement('button');
+    button.className = 'cyber-sidebar-toggle';
+    button.setAttribute('aria-label', 'Toggle sidebar');
+    button.innerHTML = '<span class="cyber-sidebar-toggle-icon"></span>';
+    return button;
+  }
+
+  function loadState() {
+    try { return localStorage.getItem(STORAGE_KEY) === 'true'; } catch (e) { return false; }
+  }
+
+  function saveState(collapsed) {
+    try { localStorage.setItem(STORAGE_KEY, collapsed ? 'true' : 'false'); } catch (e) {}
+  }
+
+  function applyState(parent, collapsed) {
+    if (collapsed) parent.classList.add('sidebar-collapsed');
+    else parent.classList.remove('sidebar-collapsed');
+  }
+
+  function initSidebar() {
+    var sidebarParent = findSidebarParent();
+    if (!sidebarParent) return;
+
+    // PROTECCIÓN: Si ya tiene un toggle, no crear otro
+    if (sidebarParent.querySelector('.cyber-sidebar-toggle')) return;
+
+    sidebarParent.classList.add('cyber-sidebar-parent');
+
+    /* ══════════════════════════════════════════
+       FORZAR TRANSPARENCIA VIA INLINE STYLE
+       ══════════════════════════════════════════
+       LÓGICA: Las clases utilitarias de WhatsApp
+       (x5yr21d, x9f619, etc.) aplican backgrounds
+       con alta especificidad. Solo inline styles
+       con !important pueden sobreescribirlas.
+       ══════════════════════════════════════════ */
+    sidebarParent.style.setProperty('background-color', 'transparent', 'important');
+    sidebarParent.style.setProperty('background-image', 'none', 'important');
+    sidebarParent.style.setProperty('background', 'transparent', 'important');
+
+    // Asegurar que #side tenga fondo propio oscuro
+    var sideEl = document.querySelector('#side');
+    if (sideEl) {
+      sideEl.style.setProperty('background-color', '#0b0e11', 'important');
+    }
+    var btn = createToggleButton();
+    sidebarParent.appendChild(btn);
+    var isCollapsed = loadState();
+    applyState(sidebarParent, isCollapsed);
+
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      isCollapsed = !isCollapsed;
+      applyState(sidebarParent, isCollapsed);
+      saveState(isCollapsed);
+    });
+
+    // NOTA: El keydown listener se agrega al document,
+    // pero solo una vez (el botón se verifica antes de agregar)
+    if (!document._cyberwhatsKeydownBound) {
+      document._cyberwhatsKeydownBound = true;
+      document.addEventListener('keydown', function (e) {
+        if (e.ctrlKey && e.key === 'b') {
+          e.preventDefault();
+          var currentParent = document.querySelector('.cyber-sidebar-parent');
+          if (!currentParent) return;
+          var currentState = currentParent.classList.contains('sidebar-collapsed');
+          var newState = !currentState;
+          applyState(currentParent, newState);
+          saveState(newState);
+        }
+      });
+    }
+
+    console.log('⚡ CyberWhats: Sidebar toggle inicializado ⚡');
+  }
+
+  /* ══════════════════════════════════════════
+     FUNCIÓN: Forzar transparencia del sidebar
+     ══════════════════════════════════════════
+     LÓGICA: WhatsApp usa clases CSS compiladas
+     (x5yr21d, x9f619, etc.) que aplican backgrounds
+     opacos con alta especificidad. La única forma
+     de ganarles es con inline styles + !important.
+     Esta función se ejecuta periódicamente para
+     contrarrestar cualquier re-aplicación de estilos.
+     ══════════════════════════════════════════ */
+  function forceSidebarTransparency() {
+    var sidebarParent = document.querySelector('.cyber-sidebar-parent');
+    if (sidebarParent) {
+      sidebarParent.style.setProperty('background-color', 'transparent', 'important');
+      sidebarParent.style.setProperty('background-image', 'none', 'important');
+      sidebarParent.style.setProperty('background', 'transparent', 'important');
+    }
+
+    // También forzar en CUALQUIER ._aigw que exista
+    var aigwElements = document.querySelectorAll('._aigw');
+    for (var i = 0; i < aigwElements.length; i++) {
+      if (aigwElements[i].querySelector('#side') || aigwElements[i].classList.contains('cyber-sidebar-parent')) {
+        aigwElements[i].style.setProperty('background-color', 'transparent', 'important');
+        aigwElements[i].style.setProperty('background-image', 'none', 'important');
+        aigwElements[i].style.setProperty('background', 'transparent', 'important');
+      }
+    }
+
+    // Asegurar que #side mantenga su fondo oscuro propio
+    var sideEl = document.querySelector('#side');
+    if (sideEl) {
+      sideEl.style.setProperty('background-color', '#0b0e11', 'important');
+    }
+  }
+
+  /* ══════════════════════════════════════════
+     INICIALIZACIÓN PRINCIPAL
+     ══════════════════════════════════════════
+     ORDEN DE OPERACIONES (importante):
+     1. Aplicar variables CSS (instantáneo, sin flash)
+     2. Inyectar Google Fonts (async, no bloqueante)
+     3. Inyectar cyberpunk.css via <link>
+     4. Activar MutationObservers
+     5. Inicializar sidebar toggle
+     6. Activar chequeo periódico
+     ══════════════════════════════════════════ */
+  function init() {
+    applyThemeVariables();
+    injectGoogleFonts();
+    injectCyberpunkCSS();
+    watchAndReapply();
+    initSidebar();
+    startPeriodicCheck();
+    console.log(
+      '%c⚡ CyberWhats v7 (Robustified) ⚡',
+      'color:#00f0ff; background:#0b0e11; padding:6px 12px; font-weight:bold; border:1px solid #00f0ff; border-radius:4px;'
+    );
+  }
+
+  /* ══════════════════════════════════════════
+     ESPERAR A QUE WHATSAPP CARGUE
+     ══════════════════════════════════════════
+     LÓGICA: WhatsApp es un SPA. Necesitamos
+     esperar a que el elemento #side exista
+     para poder encontrar el padre del sidebar.
+     Mientras tanto, ya aplicamos las variables
+     CSS para que el fondo oscuro sea inmediato.
+
+     Timeout de 30s como fallback: si #side
+     nunca aparece (ej: pantalla de QR),
+     inicializamos igual para que el tema
+     se vea en la pantalla de login.
+     ══════════════════════════════════════════ */
+  function waitForWhatsApp() {
+    // Aplicar variables CSS INMEDIATAMENTE (antes de que #side exista)
+    applyThemeVariables();
+    injectGoogleFonts();
+    injectCyberpunkCSS();
+
+    if (document.querySelector('#side')) {
+      setTimeout(init, 200);
+      return;
+    }
+
+    var observer = new MutationObserver(function (mutations, obs) {
+      applyThemeVariables();
+      if (document.querySelector('#side')) {
+        obs.disconnect();
+        setTimeout(init, 200);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    // Timeout fallback: inicializar después de 30s aunque #side no exista
+    setTimeout(function () {
+      observer.disconnect();
+      init();
+    }, 30000);
+  }
+
+  /* ── Entry point ── */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', waitForWhatsApp);
+  } else {
+    waitForWhatsApp();
+  }
+})();
