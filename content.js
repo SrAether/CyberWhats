@@ -390,8 +390,31 @@
   }
 
   function applyState(parent, collapsed) {
-    if (collapsed) parent.classList.add('sidebar-collapsed');
-    else parent.classList.remove('sidebar-collapsed');
+    if (collapsed) {
+      parent.classList.add('sidebar-collapsed');
+      // Limpiar estilos inline para que la clase CSS (width: 0px !important) funcione
+      parent.style.removeProperty('width');
+      parent.style.removeProperty('min-width');
+      parent.style.removeProperty('flex-basis');
+    } else {
+      parent.classList.remove('sidebar-collapsed');
+      // Restaurar ancho guardado si existe
+      var savedWidth = null;
+      try { savedWidth = localStorage.getItem(WIDTH_STORAGE_KEY); } catch(e) {}
+      if (savedWidth) {
+        var w = parseInt(savedWidth, 10);
+        if (w >= 150 && w <= 600) {
+          parent.style.setProperty('width', w + 'px', 'important');
+          parent.style.setProperty('min-width', w + 'px', 'important');
+          parent.style.setProperty('flex-basis', w + 'px', 'important');
+        }
+      } else {
+          // Si no hay ancho guardado, asegurar que se limpie para usar default
+          parent.style.removeProperty('width');
+          parent.style.removeProperty('min-width');
+          parent.style.removeProperty('flex-basis');
+      }
+    }
   }
 
   function initSidebar() {
